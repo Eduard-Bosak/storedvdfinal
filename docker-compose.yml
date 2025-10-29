@@ -1,0 +1,80 @@
+version: '3.8'
+
+services:
+  # База данных PostgreSQL
+  db:
+    image: postgres:15-alpine
+    container_name: storedvd_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: storedvd
+      POSTGRES_USER: storedvd_user
+      POSTGRES_PASSWORD: storedvd_pass
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U storedvd_user -d storedvd"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - storedvd_network
+
+  # Django приложение
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: storedvd_web
+    command: sh -c "python manage.py migrate && python manage.py collectstatic --noinput && gunicorn storedvd.wsgi:application --bind 0.0.0.0:8000 --workers 3 --reload"
+    volumes:
+      - .:/app
+      - static_volume:/app/staticfiles
+      - media_volume:/app/media
+    ports:
+      - "8000:8000"
+    environment:
+      - DEBUG=True
+      - DATABASE_ENGINE=django.db.backends.postgresql
+      - DATABASE_NAME=storedvd
+      - DATABASE_USER=storedvd_user
+      - DATABASE_PASSWORD=storedvd_pass
+      - DATABASE_HOST=db
+      - DATABASE_PORT=5432
+      - SECRET_KEY=django-insecure-q(u()3w*nu^kh_2dfi#7$$e%97_cdvso08fe92b+m*e*fmi6=ad
+      - ALLOWED_HOSTS=localhost,127.0.0.1,storedvd.ru,www.storedvd.ru
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - storedvd_network
+
+  # Nginx (опционально, для production)
+  nginx:
+    image: nginx:alpine
+    container_name: storedvd_nginx
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - static_volume:/app/staticfiles:ro
+      - media_volume:/app/media:ro
+    depends_on:
+      - web
+    networks:
+      - storedvd_network
+    profiles:
+      - production
+
+volumes:
+  postgres_data:
+    driver: local
+  static_volume:
+    driver: local
+  media_volume:
+    driver: local
+
+networks:
+  storedvd_network:
+    driver: bridge

@@ -1,0 +1,25 @@
+# Django и основные зависимости
+Django==5.1.2
+djangorestframework==3.14.0
+
+# База данных
+psycopg2-binary==2.9.9
+
+# CORS
+django-cors-headers==4.3.1
+
+# Swagger документация
+drf-yasg==1.21.7
+
+# API фильтрация
+django-filter==23.5
+
+# Production сервер
+gunicorn==21.2.0
+
+# Работа с изображениями
+Pillow==10.1.0
+
+# Дополнительные утилиты
+python-decouple==3.8
+whitenoise==6.6.0
